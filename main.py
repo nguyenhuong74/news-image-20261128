@@ -244,12 +244,20 @@ def icon_ballot(cv, x, y, s, c1, c2):
     bw, bh = int(s * 0.66), int(s * 0.44)
     cv.rect(bx, by, bw, bh, c1)
     cv.rect(bx, by, bw, 10, c2)
+    # dark slot the slip drops through, centred on the lid
+    cv.rect(bx + bw // 2 - 16, by - 2, 32, 8, INK)
     cv.rect(bx + bw // 2 - 4, by - 2, 8, 6, PAPER)
-    # ballot slip going in, with a check mark
+    # ballot slip going in, with a thick double-stroke check mark
     cv.rect(bx + bw // 4, y + s // 8, bw // 2, int(s * 0.30), WHITE)
     cv.rect(bx + bw // 4 + 2, y + s // 8 + 2, bw // 2 - 4, int(s * 0.30) - 4, WHITE)
-    cv.line(bx + bw // 4 + 6, y + s // 5 + 8, bx + bw // 4 + 14, y + s // 5 + 18, c2)
-    cv.line(bx + bw // 4 + 14, y + s // 5 + 18, bx + bw // 4 + 30, y + s // 8 + 2, c2)
+    # check mark: two parallel strokes so it stays legible when small
+    for off in (0, 3):
+        cv.line(bx + bw // 4 + 6, y + s // 5 + 8 + off,
+                bx + bw // 4 + 14, y + s // 5 + 18 + off, c2)
+        cv.line(bx + bw // 4 + 14, y + s // 5 + 18 + off,
+                bx + bw // 4 + 30, y + s // 8 + 2 + off, c2)
+    # second slip peeking out behind the first, for depth
+    cv.rect(bx + bw // 4 + 8, y + s // 8 - 8, bw // 2 - 16, 10, LIGHT)
 
 
 def icon_parliament(cv, x, y, s, c1, c2):
@@ -352,8 +360,10 @@ def draw_header(cv):
     cv.rect(0, 0, W, 158, NAVY)
     cv.hline(24, W - 24, 20, GOLD, 3)
     cv.text_center(24, W - 24, 34, "THE WORLD IN ONE DAY", 2, GOLD)
-    cv.text_center(24, W - 24, 58, "28 NOVEMBER 2026", 7, WHITE)
-    cv.text_center(24, W - 24, 122, "SATURDAY  -  WORLD NEWS IN ONE IMAGE", 2, LIGHT)
+    # date at scale 6 (was 7): same words, more breathing room on both
+    # sides and a clear gap down to the subtitle line below it
+    cv.text_center(24, W - 24, 62, "28 NOVEMBER 2026", 6, WHITE)
+    cv.text_center(24, W - 24, 124, "SATURDAY  -  WORLD NEWS IN ONE IMAGE", 2, LIGHT)
     cv.hline(24, W - 24, 146, GOLD, 3)
 
 
@@ -371,7 +381,9 @@ def draw_featured(cv, x, y, w, h):
 
 
 def draw_panel(cv, x, y, w, h, s):
-    cv.rect(x, y, w, h, WHITE)
+    # alternate a faint warm tint so neighbouring panels separate clearly
+    bg = WHITE if (s.get("_alt") is None) else s["_alt"]
+    cv.rect(x, y, w, h, bg)
     cv.rect(x, y, w, 6, s["color"])
     cv.rect(x, y, 4, h, s["color"])
     # icon area
@@ -380,8 +392,9 @@ def draw_panel(cv, x, y, w, h, s):
     ICONS[s["icon"]](cv, ix, iy, isize, s["color"], s["color"])
     tx = x + 158
     cv.text(tx, y + 22, s["tag"], 2, s["color"])
-    cv.wrapped(tx, y + 50, s["title"], 2, w - 158 - 18, INK)
-    cv.wrapped(tx, y + 108, s["body"], 2, w - 158 - 18, (70, 68, 60))
+    # title with extra line height so two-line titles never touch the body
+    cv.wrapped(tx, y + 50, s["title"], 2, w - 158 - 18, INK, line_h=22)
+    cv.wrapped(tx, y + 112, s["body"], 2, w - 158 - 18, (70, 68, 60))
 
 
 def draw():
@@ -395,11 +408,13 @@ def draw():
     fy, fh = 178, 176
     draw_featured(cv, mx, fy, fw, fh)
 
-    # 2 x 3 grid of the remaining stories
+    # 2 x 3 grid of the remaining stories; alternate a faint warm tint
+    # (white / very light newsprint) so adjacent panels read apart
     gw = (fw - gap) // 2
     gh = 196
     gy = fy + fh + gap
     for i, s in enumerate(STORIES):
+        s["_alt"] = WHITE if i % 2 == 0 else (250, 246, 236)
         px = mx + (i % 2) * (gw + gap)
         py = gy + (i // 2) * (gh + gap)
         draw_panel(cv, px, py, gw, gh, s)
